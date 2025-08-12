@@ -1,0 +1,427 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Smart Medicine Reminder</title>
+
+  <!-- Simple modern styling (no external libs) -->
+  <style>
+    :root{
+      --bg:#f6f8fb; --card:#ffffff; --accent:#0b74de; --muted:#64748b;
+      --success:#0ea5a4; --danger:#ef4444; --glass: rgba(11,116,222,0.06);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0; background:linear-gradient(180deg,var(--bg),#eef4fb);
+      color:#0f172a; -webkit-font-smoothing:antialiased; padding:24px;
+    }
+    .container{max-width:980px;margin:0 auto;}
+    header{display:flex;align-items:center;gap:16px;margin-bottom:18px;}
+    .logo{
+      width:64px;height:64px;border-radius:12px;background:var(--accent);display:flex;
+      align-items:center;justify-content:center;color:#fff;font-weight:700;font-size:20px;box-shadow:0 6px 18px rgba(11,116,222,0.14)
+    }
+    h1{font-size:20px;margin:0}
+    p.lead{margin:4px 0 0;color:var(--muted);font-size:14px}
+
+    .grid{display:grid;grid-template-columns:1fr 380px;gap:18px}
+    @media (max-width:880px){.grid{grid-template-columns:1fr;margin-bottom:16px}}
+
+    .card{background:var(--card);border-radius:12px;padding:16px;box-shadow:0 6px 20px rgba(15,23,42,0.06)}
+    form .row{display:flex;gap:8px;margin-bottom:8px}
+    input[type="text"], input[type="time"], select, textarea{
+      width:100%;padding:10px;border-radius:8px;border:1px solid #e6eef7;background:transparent;
+      font-size:14px;color:var(--muted)
+    }
+    label{font-size:13px;color:var(--muted);display:block;margin-bottom:6px}
+    .btn{
+      display:inline-flex;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;
+      border:0;background:var(--accent);color:white;font-weight:600;cursor:pointer;
+      box-shadow:0 8px 18px rgba(11,116,222,0.14)
+    }
+    .btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--glass);box-shadow:none}
+    .small{font-size:13px;padding:8px 10px}
+    ul.reminders{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}
+    li.reminder{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:10px;border:1px solid #eef6ff;background:linear-gradient(180deg,#fff,#fbfeff)}
+    .rem-left{display:flex;gap:12px;align-items:center}
+    .pill{width:56px;height:56px;border-radius:10px;background:var(--glass);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--accent)}
+    .meta{min-width:0}
+    .meta strong{display:block;font-size:16px}
+    .meta span{display:block;color:var(--muted);font-size:13px;margin-top:4px}
+    .actions{display:flex;gap:8px;align-items:center}
+    .tag{font-size:12px;padding:6px 8px;border-radius:999px;background:#f0f9ff;color:var(--accent);border:1px solid rgba(11,116,222,0.06)}
+    footer.small{margin-top:14px;color:var(--muted);font-size:13px}
+
+    /* helper */
+    .flex{display:flex;align-items:center;gap:8px}
+    .muted{color:var(--muted)}
+    .danger{color:var(--danger)}
+    .success{color:var(--success)}
+    .switch{display:inline-flex;align-items:center;gap:8px}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="logo">SMR</div>
+      <div>
+        <h1>Smart Medicine Reminder</h1>
+        <p class="lead">Clear voice alerts, simple UI for elders — works in any browser.</p>
+      </div>
+    </header>
+
+    <div class="grid">
+      <!-- LEFT: main app -->
+      <section>
+        <div class="card" id="addCard" aria-labelledby="addTitle">
+          <h2 id="addTitle" style="margin:0 0 8px">Add a Reminder</h2>
+
+          <form id="remForm" onsubmit="return false;">
+            <div class="row">
+              <div style="flex:1">
+                <label for="name">Medicine name</label>
+                <input id="name" type="text" placeholder="e.g., Amlodipine" required />
+              </div>
+              <div style="width:160px">
+                <label for="time">Time</label>
+                <input id="time" type="time" required />
+              </div>
+            </div>
+
+            <div class="row">
+              <div style="flex:1">
+                <label for="dosage">Dosage / Instructions</label>
+                <input id="dosage" type="text" placeholder="1 tablet — after food" />
+              </div>
+              <div style="width:140px">
+                <label for="repeat">Repeat</label>
+                <select id="repeat">
+                  <option value="once">Once</option>
+                  <option value="daily" selected>Daily</option>
+                  <option value="weekly">Weekly</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;align-items:center;margin-top:6px">
+              <button id="saveBtn" class="btn" type="button">Save Reminder</button>
+              <button id="testBtn" class="btn ghost small" type="button">Trigger Now</button>
+              <button id="clearBtn" class="btn ghost small" type="button">Clear All</button>
+            </div>
+            <p class="muted" style="margin-top:10px">Tip: for demo, set a reminder 1 minute ahead or use <em>Trigger Now</em>.</p>
+          </form>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <h3 style="margin:0 0 12px">Scheduled Reminders</h3>
+          <ul id="list" class="reminders" aria-live="polite"></ul>
+          <footer class="small muted">Reminders persist in the browser (localStorage).</footer>
+        </div>
+      </section>
+
+      <!-- RIGHT: info & settings -->
+      <aside>
+        <div class="card">
+          <h3 style="margin-top:0">App Controls</h3>
+          <div style="display:flex;flex-direction:column;gap:10px">
+            <div class="flex">
+              <button id="notifyPermBtn" class="btn small ghost">Enable Notifications</button>
+              <button id="voicesBtn" class="btn small ghost">List Voices</button>
+            </div>
+            <div>
+              <label class="muted">Caregiver phone (simulation)</label>
+              <input id="carePhone" type="text" placeholder="+91-xxxxxxxxxx" />
+              <div style="margin-top:8px" class="muted">If caregiver is set, the app will simulate notifying them in the log.</div>
+            </div>
+            <div style="margin-top:8px">
+              <label class="muted">Demo Log</label>
+              <div id="log" style="height:140px;overflow:auto;padding:10px;border-radius:8px;background:#fbfdff;border:1px solid #eef8ff;font-size:13px"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <h3 style="margin:0 0 8px">Accessibility</h3>
+          <p class="muted" style="margin:0 0 8px">Designed with large controls and clear text. Works on mobile and desktop.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button id="increaseBtn" class="btn ghost small">Larger Text</button>
+            <button id="resetTextBtn" class="btn ghost small">Reset</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+  /***********************
+   * Smart Medicine Reminder Web App
+   * - Uses localStorage key: smr_reminders
+   * - Speech: SpeechSynthesis (Text-to-Speech)
+   * - Notifications: Notification API (optional)
+   ***********************/
+
+  // ----- Utilities -----
+  const STORAGE_KEY = 'smr_reminders_v1';
+  const LAST_RESET_KEY = 'smr_lastResetDate';
+  const logEl = document.getElementById('log');
+
+  function log(msg){
+    const ts = new Date().toLocaleTimeString();
+    logEl.innerHTML = `<div style="margin-bottom:6px"><strong>[${ts}]</strong> ${escapeHtml(msg)}</div>` + logEl.innerHTML;
+  }
+  function escapeHtml(str){ return (''+str).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+  function nowYmd(){ const d = new Date(); return d.getFullYear() + '-' + (d.getMonth()+1).toString().padStart(2,'0') + '-' + d.getDate().toString().padStart(2,'0'); }
+  function timeHM(date){ const d = date ? new Date(date) : new Date(); return d.toTimeString().slice(0,5); }
+
+  // ----- Persistence -----
+  function loadReminders(){
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch(e){ console.error(e); return [] }
+  }
+  function saveReminders(list){
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+  }
+
+  // ----- UI Helpers -----
+  const listEl = document.getElementById('list');
+  function renderList(){
+    const reminders = loadReminders();
+    listEl.innerHTML = '';
+    if(reminders.length === 0){
+      listEl.innerHTML = '<li class="reminder"><div class="rem-left"><div class="pill">—</div><div class="meta"><strong>No reminders</strong><span>Add medicine to start.</span></div></div></li>';
+      return;
+    }
+
+    reminders.sort((a,b) => a.time.localeCompare(b.time));
+    reminders.forEach((r, idx) => {
+      const li = document.createElement('li');
+      li.className = 'reminder';
+      li.innerHTML = `
+        <div class="rem-left">
+          <div class="pill">${r.time}</div>
+          <div class="meta">
+            <strong>${escapeHtml(r.name)} ${r.taken ? '<span style="font-size:12px;color:var(--muted);margin-left:8px">✔ taken</span>' : ''}</strong>
+            <span>${escapeHtml(r.dosage || '')} • ${escapeHtml(r.repeat || 'daily')}</span>
+          </div>
+        </div>
+        <div class="actions">
+          <span class="tag">${escapeHtml(r.repeat)}</span>
+          <button class="btn ghost small" data-action="mark" data-idx="${idx}">Mark Taken</button>
+          <button class="btn ghost small" data-action="del" data-idx="${idx}">Delete</button>
+        </div>
+      `;
+      listEl.appendChild(li);
+    });
+  }
+
+  // ----- Add / Remove -----
+  document.getElementById('saveBtn').addEventListener('click', () => {
+    const name = document.getElementById('name').value.trim();
+    const time = document.getElementById('time').value;
+    const dosage = document.getElementById('dosage').value.trim();
+    const repeat = document.getElementById('repeat').value;
+
+    if(!name || !time){
+      alert('Please enter medicine name and time.');
+      return;
+    }
+
+    const reminders = loadReminders();
+    const id = 'r' + Date.now();
+    reminders.push({ id, name, time, dosage, repeat, taken: false, createdAt: new Date().toISOString() });
+    saveReminders(reminders);
+    renderList();
+    document.getElementById('remForm').reset();
+    log(`Saved reminder: ${name} at ${time}`);
+  });
+
+  // delegated actions
+  listEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if(!btn) return;
+    const idx = Number(btn.dataset.idx);
+    const action = btn.dataset.action;
+    const reminders = loadReminders();
+
+    if(action === 'del'){
+      const removed = reminders.splice(idx,1)[0];
+      saveReminders(reminders);
+      renderList();
+      log(`Deleted reminder: ${removed.name} ${removed.time}`);
+    } else if(action === 'mark'){
+      reminders[idx].taken = true;
+      saveReminders(reminders);
+      renderList();
+      log(`Marked taken: ${reminders[idx].name}`);
+    }
+  });
+
+  // clear all
+  document.getElementById('clearBtn').addEventListener('click', () => {
+    if(confirm('Clear all reminders?')) {
+      localStorage.removeItem(STORAGE_KEY);
+      renderList();
+      log('Cleared all reminders.');
+    }
+  });
+
+  // ----- Speech & Notification -----
+  function speak(text){
+    if(!('speechSynthesis' in window)) { log('Speech not supported'); return; }
+    const u = new SpeechSynthesisUtterance(text);
+    // pick default voice and speak
+    u.lang = 'en-US';
+    u.rate = 0.95;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+    log('Spoken: ' + text);
+  }
+
+  async function notify(title, body){
+    if('Notification' in window && Notification.permission === 'granted'){
+      const n = new Notification(title, { body, silent: true });
+      // optional click behavior
+      n.onclick = () => window.focus();
+    } else {
+      // fallback: visual log
+      log(`NOTIFY: ${title} — ${body}`);
+    }
+  }
+
+  document.getElementById('notifyPermBtn').addEventListener('click', async () => {
+    if(!('Notification' in window)){ alert('Notifications not supported in this browser'); return; }
+    const p = await Notification.requestPermission();
+    log(`Notification permission: ${p}`);
+  });
+
+  // list available voices (optional)
+  document.getElementById('voicesBtn').addEventListener('click', () => {
+    const vs = speechSynthesis.getVoices();
+    if(!vs || vs.length === 0) { log('No voices loaded yet. Try again.'); }
+    else {
+      log('Available voices: ' + vs.slice(0,6).map(v => `${v.name} (${v.lang})`).join('; '));
+    }
+  });
+
+  // ----- Reminder check (every 8 seconds) -----
+  // We'll check by HH:MM and use 'taken' flag. Reset daily.
+  function resetTakenIfNewDay(){
+    const last = localStorage.getItem(LAST_RESET_KEY);
+    const today = nowYmd();
+    if(last !== today){
+      const reminders = loadReminders();
+      reminders.forEach(r => r.taken = false);
+      saveReminders(reminders);
+      localStorage.setItem(LAST_RESET_KEY, today);
+      log('Reset daily taken flags.');
+      renderList();
+    }
+  }
+
+  // core check function
+  function checkReminders(){
+    resetTakenIfNewDay();
+    const reminders = loadReminders();
+    if(reminders.length === 0) return;
+    const cur = timeHM();
+    reminders.forEach((r, idx) => {
+      if(r.time === cur && !r.taken){
+        // Speak and notify
+        const phrase = `It's ${formatHour(r.time)}. Please take ${r.dosage || 'your medicine'}: ${r.name}.`;
+        speak(phrase);
+        notify('Medicine reminder', `${r.time} — ${r.name} (${r.dosage || ''})`);
+        // simulate caregiver notification if phone provided
+        const phone = document.getElementById('carePhone').value.trim();
+        if(phone){
+          log(`(Simulated) Notified caregiver ${phone}: ${r.name} at ${r.time}`);
+        }
+        // mark taken for this occurrence
+        r.taken = true;
+        saveReminders(reminders);
+
+        // For 'once' reminders, optionally remove them after 5 seconds (demo choice)
+        if(r.repeat === 'once'){
+          // remove after a short delay so user can mark as taken
+          setTimeout(() => {
+            const list = loadReminders();
+            const pos = list.findIndex(x => x.id === r.id);
+            if(pos >= 0){ list.splice(pos,1); saveReminders(list); renderList(); log(`One-time reminder removed: ${r.name}`); }
+          }, 6000);
+        }
+        renderList();
+      }
+    });
+  }
+
+  // Helper to show friendly hour (12-hour with AM/PM)
+  function formatHour(hhmm){
+    const [h,m] = hhmm.split(':').map(Number);
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    const hh12 = ((h + 11) % 12) + 1;
+    return `${hh12}:${String(m).padStart(2,'0')} ${ampm}`;
+  }
+
+  // Start interval
+  setInterval(checkReminders, 8000); // 8 seconds for quick demo reaction
+
+  // Trigger now button for demo
+  document.getElementById('testBtn').addEventListener('click', () => {
+    const name = document.getElementById('name').value || 'Test Medicine';
+    const dosage = document.getElementById('dosage').value || '1 tablet';
+    const phrase = `It's time. Please take ${dosage} of ${name}.`;
+    speak(phrase);
+    notify('Demo reminder', `${name} • ${dosage}`);
+  });
+
+  // set initial render and reset check
+  renderList();
+  resetTakenIfNewDay();
+
+  // increase text size
+  const container = document.querySelector('.container');
+  document.getElementById('increaseBtn').addEventListener('click', ()=> {
+    container.style.fontSize = (parseFloat(getComputedStyle(container).fontSize || 16) + 2) + 'px';
+  });
+  document.getElementById('resetTextBtn').addEventListener('click', ()=> {
+    container.style.fontSize = '';
+  });
+
+  // load voices after they become available
+  if (typeof speechSynthesis !== 'undefined') {
+    speechSynthesis.onvoiceschanged = ()=> {
+      // pre-warm voices
+      speechSynthesis.getVoices();
+    };
+  }
+
+  // Accessibility: focus first field
+  document.getElementById('name').focus();
+
+  // quick demo data (only if empty)
+  (function seedDemo(){
+    const current = loadReminders();
+    if(current.length === 0){
+      // create a reminder 1 minute ahead for fast demo
+      const date = new Date();
+      date.setMinutes(date.getMinutes() + 1);
+      const hh = String(date.getHours()).padStart(2,'0');
+      const mm = String(date.getMinutes()).padStart(2,'0');
+      const time = `${hh}:${mm}`;
+      const demo = [
+        { id: 'demo1', name:'Aspirin', dosage:'1 tablet', time, repeat:'daily', taken:false, createdAt: new Date().toISOString() },
+        { id: 'demo2', name:'Metformin', dosage:'500 mg', time: time, repeat:'daily', taken:false, createdAt: new Date().toISOString() }
+      ];
+      saveReminders(demo);
+      renderList();
+      log(`Demo reminders created for ${time}. Use Trigger Now or wait 1 minute.`);
+    }
+  })();
+
+  </script>
+</body>
+</html>
